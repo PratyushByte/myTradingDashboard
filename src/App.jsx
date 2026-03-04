@@ -1,15 +1,5 @@
 import { useState, useEffect } from "react";
-
-const STORAGE_KEY = "apex_trades_v3";
-
-const initialTrades = [
-  { id:1, stock:"IDFC First Bank Ltd", ticker:"IDFC", buyQty:424, buyPrice:70.34, sellQty:424, sellPrice:72.32, pnl:838, status:"closed", buyDate:"2026-02-23", sellDate:"2026-03-02", month:"Mar 2026", sector:"Banking" },
-  { id:2, stock:"Nippon India ETF Gold Bees", ticker:"GOLD", buyQty:86, buyPrice:116.10, sellQty:86, sellPrice:130.18, pnl:1210, status:"closed", buyDate:"2026-02-02", sellDate:"2026-02-23", month:"Feb 2026", sector:"ETF" },
-  { id:3, stock:"Nippon India Silver ETF", ticker:"SILV", buyQty:48, buyPrice:207.98, sellQty:48, sellPrice:251, pnl:2064, status:"closed", buyDate:"2026-02-02", sellDate:"2026-02-23", month:"Feb 2026", sector:"ETF" },
-  { id:4, stock:"Nippon India Silver ETF", ticker:"SILV", buyQty:28, buyPrice:252.50, sellQty:28, sellPrice:251, pnl:-42, status:"closed", buyDate:"2026-02-01", sellDate:"2026-02-23", month:"Feb 2026", sector:"ETF" },
-  { id:5, stock:"Reliance Industries Ltd", ticker:"RELI", buyQty:23, buyPrice:1331.20, sellQty:null, sellPrice:null, pnl:null, status:"open", buyDate:"2026-03-04", sellDate:null, month:"Mar 2026", sector:"Energy" },
-  { id:6, stock:"HDFC Silver ETF", ticker:"HDFC", buyQty:297, buyPrice:254.37, sellQty:null, sellPrice:null, pnl:null, status:"open", buyDate:"2026-03-04", sellDate:null, month:"Mar 2026", sector:"ETF" },
-];
+import { supabase } from "./supabaseClient";
 
 const SECTORS = ["Banking","ETF","Energy","IT","FMCG","Auto","Pharma","Infra","Other"];
 const MONTHS_LIST = ["Jan 2026","Feb 2026","Mar 2026","Apr 2026","May 2026","Jun 2026"];
@@ -80,12 +70,12 @@ function Badge({ type }) {
 function TradeRow({ trade, onEdit, onDelete, idx }) {
   const [vis, setVis] = useState(false);
   useEffect(() => { const t = setTimeout(() => setVis(true), 60 + idx * 50); return () => clearTimeout(t); }, []);
-  const isPos = trade.pnl > 0, isNeg = trade.pnl < 0, isOpen = trade.status === "open";
-  const invested = Math.round(trade.buyQty * trade.buyPrice);
+  const isPos = trade.pnl > 0, isOpen = trade.status === "open";
+  const invested = Math.round(trade.buy_qty * trade.buy_price);
   const pct = trade.pnl ? ((trade.pnl / invested) * 100).toFixed(2) : null;
-  const days = trade.sellDate
-    ? Math.ceil((new Date(trade.sellDate) - new Date(trade.buyDate)) / 86400000)
-    : Math.ceil((Date.now() - new Date(trade.buyDate)) / 86400000);
+  const days = trade.sell_date
+    ? Math.ceil((new Date(trade.sell_date) - new Date(trade.buy_date)) / 86400000)
+    : Math.ceil((Date.now() - new Date(trade.buy_date)) / 86400000);
   const type = isOpen ? "open" : isPos ? "win" : "loss";
   const tickerColors = { win:"#0F7B3E", loss:"#B91C1C", open:"#92400E" };
 
@@ -100,7 +90,6 @@ function TradeRow({ trade, onEdit, onDelete, idx }) {
       onMouseEnter={e => e.currentTarget.style.background = "#F8FAFF"}
       onMouseLeave={e => e.currentTarget.style.background = "transparent"}
     >
-      {/* Stock */}
       <div style={{ padding:"16px 12px 16px 0", display:"flex", alignItems:"center", gap:12 }}>
         <div style={{
           width:40, height:40, borderRadius:11, flexShrink:0,
@@ -109,26 +98,22 @@ function TradeRow({ trade, onEdit, onDelete, idx }) {
           display:"flex", alignItems:"center", justifyContent:"center",
           fontSize:10, fontWeight:700, color: tickerColors[type], fontFamily:"'Space Mono',monospace",
         }}>
-          {trade.ticker}
+          {(trade.ticker||"???").slice(0,4)}
         </div>
         <div>
           <div style={{ color:"#0F172A", fontWeight:600, fontSize:14, lineHeight:1.3 }}>{trade.stock}</div>
           <div style={{ color:"#94A3B8", fontSize:11, marginTop:2, fontFamily:"'Space Mono',monospace" }}>{trade.sector} · {days}d hold</div>
         </div>
       </div>
-
-      {/* Buy */}
       <div style={{ padding:"16px 10px" }}>
-        <div style={{ color:"#334155", fontSize:12.5, fontFamily:"'Space Mono',monospace" }}>{trade.buyQty} × ₹{trade.buyPrice}</div>
-        <div style={{ color:"#CBD5E1", fontSize:11, marginTop:3, fontFamily:"'Space Mono',monospace" }}>{trade.buyDate}</div>
+        <div style={{ color:"#334155", fontSize:12.5, fontFamily:"'Space Mono',monospace" }}>{trade.buy_qty} × ₹{trade.buy_price}</div>
+        <div style={{ color:"#CBD5E1", fontSize:11, marginTop:3, fontFamily:"'Space Mono',monospace" }}>{trade.buy_date}</div>
       </div>
-
-      {/* Sell */}
       <div style={{ padding:"16px 10px" }}>
-        {trade.sellPrice ? (
+        {trade.sell_price ? (
           <>
-            <div style={{ color:"#334155", fontSize:12.5, fontFamily:"'Space Mono',monospace" }}>{trade.sellQty} × ₹{trade.sellPrice}</div>
-            <div style={{ color:"#CBD5E1", fontSize:11, marginTop:3, fontFamily:"'Space Mono',monospace" }}>{trade.sellDate}</div>
+            <div style={{ color:"#334155", fontSize:12.5, fontFamily:"'Space Mono',monospace" }}>{trade.sell_qty} × ₹{trade.sell_price}</div>
+            <div style={{ color:"#CBD5E1", fontSize:11, marginTop:3, fontFamily:"'Space Mono',monospace" }}>{trade.sell_date}</div>
           </>
         ) : (
           <div style={{ display:"flex", alignItems:"center", gap:7 }}>
@@ -137,8 +122,6 @@ function TradeRow({ trade, onEdit, onDelete, idx }) {
           </div>
         )}
       </div>
-
-      {/* P&L */}
       <div style={{ padding:"16px 10px" }}>
         {trade.pnl != null ? (
           <>
@@ -151,18 +134,12 @@ function TradeRow({ trade, onEdit, onDelete, idx }) {
           </>
         ) : <span style={{ color:"#CBD5E1", fontFamily:"'Space Mono',monospace" }}>—</span>}
       </div>
-
-      {/* Invested */}
       <div style={{ padding:"16px 10px", color:"#64748B", fontSize:12.5, fontFamily:"'Space Mono',monospace" }}>
         ₹{invested.toLocaleString("en-IN")}
       </div>
-
-      {/* Status */}
       <div style={{ padding:"16px 10px" }}>
         <Badge type={type} />
       </div>
-
-      {/* Actions */}
       <div style={{ padding:"16px 0 16px 10px", display:"flex", gap:6 }}>
         <button onClick={() => onEdit(trade)} title="Edit"
           style={{ background:"#F1F5F9", border:"1px solid #E2E8F0", color:"#64748B", borderRadius:8, width:30, height:30, cursor:"pointer", fontSize:13, display:"flex", alignItems:"center", justifyContent:"center", transition:"all 0.2s" }}
@@ -183,22 +160,28 @@ const lbl = { display:"block", color:"#64748B", fontSize:10, fontWeight:700, let
 const inp = { width:"100%", background:"#F8FAFC", border:"1.5px solid #E2E8F0", borderRadius:10, padding:"11px 14px", color:"#0F172A", fontSize:13, outline:"none", boxSizing:"border-box", fontFamily:"'Space Mono',monospace", transition:"border 0.2s, box-shadow 0.2s" };
 
 function Modal({ onClose, onSave, editTrade }) {
-  const [form, setForm] = useState(editTrade || { stock:"", ticker:"", sector:"ETF", buyQty:"", buyPrice:"", sellQty:"", sellPrice:"", buyDate:"", sellDate:"", month:"Mar 2026" });
+  const [form, setForm] = useState(editTrade || { stock:"", ticker:"", sector:"ETF", buy_qty:"", buy_price:"", sell_qty:"", sell_price:"", buy_date:"", sell_date:"", month:"Mar 2026" });
   useEffect(() => { if (editTrade) setForm(editTrade); }, [editTrade]);
   const s = (k, v) => setForm(f => ({ ...f, [k]: v }));
-  const pnl = form.sellPrice && form.sellQty ? Math.round((+form.sellPrice - +form.buyPrice) * +form.sellQty) : null;
-  const invested = form.buyQty && form.buyPrice ? Math.round(+form.buyQty * +form.buyPrice) : null;
+  const pnl = form.sell_price && form.sell_qty ? Math.round((+form.sell_price - +form.buy_price) * +form.sell_qty) : null;
+  const invested = form.buy_qty && form.buy_price ? Math.round(+form.buy_qty * +form.buy_price) : null;
 
   const save = () => {
-    if (!form.stock || !form.buyQty || !form.buyPrice) return;
-    const status = form.sellPrice && form.sellQty ? "closed" : "open";
-    onSave({ ...form, pnl, status, buyQty:+form.buyQty, buyPrice:+form.buyPrice, sellQty:form.sellQty?+form.sellQty:null, sellPrice:form.sellPrice?+form.sellPrice:null });
+    if (!form.stock || !form.buy_qty || !form.buy_price) return;
+    const status = form.sell_price && form.sell_qty ? "closed" : "open";
+    onSave({
+      ...form, pnl, status,
+      buy_qty: +form.buy_qty, buy_price: +form.buy_price,
+      sell_qty: form.sell_qty ? +form.sell_qty : null,
+      sell_price: form.sell_price ? +form.sell_price : null,
+      sell_date: form.sell_date || null,
+    });
     onClose();
   };
 
   return (
     <div style={{ position:"fixed", inset:0, background:"rgba(15,23,42,0.5)", zIndex:1000, display:"flex", alignItems:"center", justifyContent:"center", backdropFilter:"blur(8px)" }}>
-      <div style={{ background:"#FFFFFF", border:"1px solid #E2E8F0", borderRadius:20, padding:36, width:520, maxWidth:"95vw", maxHeight:"92vh", overflowY:"auto", boxShadow:"0 24px 60px rgba(15,23,42,0.15), 0 4px 16px rgba(15,23,42,0.08)" }}>
+      <div style={{ background:"#FFFFFF", border:"1px solid #E2E8F0", borderRadius:20, padding:36, width:520, maxWidth:"95vw", maxHeight:"92vh", overflowY:"auto", boxShadow:"0 24px 60px rgba(15,23,42,0.15)" }}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:28 }}>
           <div>
             <h3 style={{ color:"#0F172A", fontFamily:"'Playfair Display',Georgia,serif", fontSize:22, fontWeight:700, margin:0 }}>{editTrade ? "Edit Position" : "Log a Trade"}</h3>
@@ -223,9 +206,7 @@ function Modal({ onClose, onSave, editTrade }) {
             </div>
             <div>
               <label style={lbl}>Sector</label>
-              <select style={inp} value={form.sector} onChange={e=>s("sector",e.target.value)}
-                onFocus={e=>{e.target.style.border="1.5px solid #6366F1"}}
-                onBlur={e=>{e.target.style.border="1.5px solid #E2E8F0"}}>
+              <select style={inp} value={form.sector} onChange={e=>s("sector",e.target.value)}>
                 {SECTORS.map(x => <option key={x}>{x}</option>)}
               </select>
             </div>
@@ -236,7 +217,7 @@ function Modal({ onClose, onSave, editTrade }) {
           <div style={{ background:"#F0FDF4", border:"1px solid #BBF7D0", borderRadius:12, padding:"16px 18px" }}>
             <div style={{ color:"#15803D", fontSize:10, fontWeight:700, letterSpacing:2, textTransform:"uppercase", fontFamily:"'Space Mono',monospace", marginBottom:12 }}>📈 Buy Details</div>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12 }}>
-              {[["Quantity","buyQty","number","100"],["Price ₹","buyPrice","number","245.50"],["Date","buyDate","date",""]].map(([l,k,t,p])=>(
+              {[["Quantity","buy_qty","number","100"],["Price ₹","buy_price","number","245.50"],["Date","buy_date","date",""]].map(([l,k,t,p])=>(
                 <div key={k}>
                   <label style={{...lbl,color:"#15803D"}}>{l}</label>
                   <input style={{...inp,background:"#FFFFFF",borderColor:"#BBF7D0"}} type={t} value={form[k]||""} onChange={e=>s(k,e.target.value)} placeholder={p}
@@ -252,7 +233,7 @@ function Modal({ onClose, onSave, editTrade }) {
               📉 Sell Details <span style={{ color:"#FCA5A5", fontWeight:400, textTransform:"none", letterSpacing:0 }}>— leave blank if still open</span>
             </div>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12 }}>
-              {[["Quantity","sellQty","number","—"],["Price ₹","sellPrice","number","—"],["Date","sellDate","date",""]].map(([l,k,t,p])=>(
+              {[["Quantity","sell_qty","number","—"],["Price ₹","sell_price","number","—"],["Date","sell_date","date",""]].map(([l,k,t,p])=>(
                 <div key={k}>
                   <label style={{...lbl,color:"#B91C1C"}}>{l}</label>
                   <input style={{...inp,background:"#FFFFFF",borderColor:"#FECAca"}} type={t} value={form[k]||""} onChange={e=>s(k,e.target.value)} placeholder={p}
@@ -300,16 +281,43 @@ function Modal({ onClose, onSave, editTrade }) {
 }
 
 export default function App() {
-  const [trades, setTrades] = useState(() => {
-    try { const s = localStorage.getItem(STORAGE_KEY); return s ? JSON.parse(s) : initialTrades; } catch { return initialTrades; }
-  });
+  const [trades, setTrades] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [fMonth, setFMonth] = useState("All");
   const [fStatus, setFStatus] = useState("all");
   const [modal, setModal] = useState(false);
   const [edit, setEdit] = useState(null);
   const [sort, setSort] = useState("date");
 
-  useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(trades)); } catch {} }, [trades]);
+  // Load trades from Supabase on mount
+  useEffect(() => {
+    fetchTrades();
+  }, []);
+
+  const fetchTrades = async () => {
+    setLoading(true);
+    const { data, error } = await supabase.from("trades").select("*").order("buy_date", { ascending: false });
+    if (!error) setTrades(data || []);
+    setLoading(false);
+  };
+
+  const handleSave = async (trade) => {
+    if (trade.id) {
+      // Update existing
+      const { data, error } = await supabase.from("trades").update(trade).eq("id", trade.id).select();
+      if (!error) setTrades(ts => ts.map(t => t.id === trade.id ? data[0] : t));
+    } else {
+      // Insert new
+      const { id, ...newTrade } = trade; // remove id so Supabase auto-generates
+      const { data, error } = await supabase.from("trades").insert(newTrade).select();
+      if (!error) setTrades(ts => [data[0], ...ts]);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    const { error } = await supabase.from("trades").delete().eq("id", id);
+    if (!error) setTrades(ts => ts.filter(t => t.id !== id));
+  };
 
   const closed = trades.filter(t => t.status === "closed");
   const openT = trades.filter(t => t.status === "open");
@@ -317,14 +325,14 @@ export default function App() {
   const losses = closed.filter(t => t.pnl < 0);
   const netPnl = closed.reduce((s,t) => s + t.pnl, 0);
   const winRate = closed.length ? Math.round(wins.length / closed.length * 100) : 0;
-  const totalInv = trades.reduce((s,t) => s + t.buyQty * t.buyPrice, 0);
+  const totalInv = trades.reduce((s,t) => s + t.buy_qty * t.buy_price, 0);
   const months = ["All", ...Array.from(new Set(trades.map(t => t.month))).sort()];
   const maxPnl = Math.max(...closed.map(t => Math.abs(t.pnl)), 1);
 
   const filtered = trades
     .filter(t => fMonth === "All" || t.month === fMonth)
     .filter(t => fStatus === "all" || (fStatus==="open" ? t.status==="open" : fStatus==="win" ? t.pnl>0 : fStatus==="loss" ? t.pnl<0 : true))
-    .sort((a,b) => sort==="date" ? new Date(b.buyDate)-new Date(a.buyDate) : sort==="pnl" ? (b.pnl||0)-(a.pnl||0) : (b.buyQty*b.buyPrice)-(a.buyQty*a.buyPrice));
+    .sort((a,b) => sort==="date" ? new Date(b.buy_date)-new Date(a.buy_date) : sort==="pnl" ? (b.pnl||0)-(a.pnl||0) : (b.buy_qty*b.buy_price)-(a.buy_qty*a.buy_price));
 
   const filteredPnl = filtered.reduce((s,t) => s + (t.pnl||0), 0);
 
@@ -334,13 +342,22 @@ export default function App() {
         @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Playfair+Display:wght@600;700&display=swap');
         * { box-sizing:border-box; margin:0; padding:0; }
         @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(1.5)} }
+        @keyframes spin { to { transform: rotate(360deg); } }
         ::-webkit-scrollbar { width:4px; height:4px; }
         ::-webkit-scrollbar-thumb { background:#CBD5E1; border-radius:2px; }
         input[type=date]::-webkit-calendar-picker-indicator { cursor:pointer; opacity:0.5; }
       `}</style>
 
-      {/* Top accent bar */}
       <div style={{ height:4, background:"linear-gradient(90deg,#6366F1,#8B5CF6,#A855F7,#EC4899)", position:"sticky", top:0, zIndex:20 }} />
+
+      {loading && (
+        <div style={{ position:"fixed", inset:0, background:"rgba(248,250,252,0.8)", zIndex:100, display:"flex", alignItems:"center", justifyContent:"center", backdropFilter:"blur(4px)" }}>
+          <div style={{ textAlign:"center" }}>
+            <div style={{ width:36, height:36, border:"3px solid #E2E8F0", borderTopColor:"#6366F1", borderRadius:"50%", animation:"spin 0.8s linear infinite", margin:"0 auto 12px" }} />
+            <div style={{ color:"#94A3B8", fontSize:12, fontFamily:"'Space Mono',monospace" }}>Loading trades...</div>
+          </div>
+        </div>
+      )}
 
       <div style={{ maxWidth:1260, margin:"0 auto", padding:"0 28px 80px" }}>
 
@@ -371,7 +388,7 @@ export default function App() {
           <StatCard label="Gross Profit" value={wins.reduce((s,t)=>s+t.pnl,0)} color="green" delay={70} icon="↑" sub={`${wins.length} winners`} />
           <StatCard label="Gross Loss" value={Math.abs(losses.reduce((s,t)=>s+t.pnl,0))} color="red" delay={140} icon="↓" sub={`${losses.length} losers`} />
           <StatCard label="Deployed" value={Math.round(totalInv)} color="gold" delay={210} icon="◎" sub={`${trades.length} positions`} />
-          <StatCard label="Open Capital" value={Math.round(openT.reduce((s,t)=>s+t.buyQty*t.buyPrice,0))} color="purple" delay={280} icon="◉" sub={`${openT.length} live`} />
+          <StatCard label="Open Capital" value={Math.round(openT.reduce((s,t)=>s+t.buy_qty*t.buy_price,0))} color="purple" delay={280} icon="◉" sub={`${openT.length} live`} />
         </div>
 
         {/* SPARKLINE */}
@@ -385,7 +402,8 @@ export default function App() {
               {closed.map(t => {
                 const h = Math.max(4, Math.round((Math.abs(t.pnl)/maxPnl)*52));
                 return (
-                  <div key={t.id} title={`${t.stock}: ${t.pnl>0?"+":""}₹${t.pnl}`} style={{ flex:1, minWidth:16, height:h, background: t.pnl>0 ? "linear-gradient(180deg,#22C55E,#86EFAC)" : "linear-gradient(180deg,#EF4444,#FCA5A5)", borderRadius:"4px 4px 2px 2px", cursor:"default", transition:"opacity 0.2s" }}
+                  <div key={t.id} title={`${t.stock}: ${t.pnl>0?"+":""}₹${t.pnl}`}
+                    style={{ flex:1, minWidth:16, height:h, background: t.pnl>0 ? "linear-gradient(180deg,#22C55E,#86EFAC)" : "linear-gradient(180deg,#EF4444,#FCA5A5)", borderRadius:"4px 4px 2px 2px", cursor:"default", transition:"opacity 0.2s" }}
                     onMouseEnter={e=>e.currentTarget.style.opacity="0.75"}
                     onMouseLeave={e=>e.currentTarget.style.opacity="1"}
                   />
@@ -397,8 +415,6 @@ export default function App() {
 
         {/* TABLE */}
         <div style={{ background:"#FFFFFF", border:"1px solid #E2E8F0", borderRadius:18, overflow:"hidden", boxShadow:"0 1px 4px rgba(0,0,0,0.04)" }}>
-
-          {/* Filter bar */}
           <div style={{ padding:"14px 24px", borderBottom:"1px solid #F1F5F9", display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:10, background:"#FAFBFF" }}>
             <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
               {months.map(m => (
@@ -412,7 +428,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Col headers */}
           <div style={{ display:"grid", gridTemplateColumns:"2.4fr 1.2fr 1.2fr 1.1fr 0.9fr 0.8fr auto", padding:"0 24px", borderBottom:"1px solid #F1F5F9", background:"#FAFBFF" }}>
             {[["Position",""],["Buy",""],["Sell",""],["P&L","pnl"],["Invested","inv"],["Status",""]].map(([h,k]) => (
               <div key={h} onClick={() => k && setSort(k)}
@@ -422,20 +437,18 @@ export default function App() {
             <div />
           </div>
 
-          {/* Rows */}
           <div>
             {filtered.length === 0
-              ? <div style={{ padding:60, textAlign:"center", color:"#CBD5E1", fontFamily:"'Space Mono',monospace", fontSize:13 }}>No positions match current filters.</div>
+              ? <div style={{ padding:60, textAlign:"center", color:"#CBD5E1", fontFamily:"'Space Mono',monospace", fontSize:13 }}>No positions found.</div>
               : filtered.map((t,i) => (
                 <TradeRow key={t.id} trade={t} idx={i}
                   onEdit={tr => { setEdit(tr); setModal(true); }}
-                  onDelete={id => setTrades(ts => ts.filter(t=>t.id!==id))}
+                  onDelete={handleDelete}
                 />
               ))
             }
           </div>
 
-          {/* Footer */}
           <div style={{ padding:"12px 24px", borderTop:"1px solid #F1F5F9", display:"flex", justifyContent:"space-between", alignItems:"center", background:"#FAFBFF" }}>
             <span style={{ color:"#CBD5E1", fontSize:11, fontFamily:"'Space Mono',monospace" }}>{filtered.length} position{filtered.length!==1?"s":""}</span>
             <span style={{ color:"#64748B", fontSize:11, fontFamily:"'Space Mono',monospace" }}>
@@ -451,7 +464,7 @@ export default function App() {
       {modal && (
         <Modal
           onClose={() => { setModal(false); setEdit(null); }}
-          onSave={t => { if(t.id) setTrades(ts=>ts.map(x=>x.id===t.id?t:x)); else setTrades(ts=>[...ts,{...t,id:Date.now()}]); }}
+          onSave={handleSave}
           editTrade={edit}
         />
       )}
